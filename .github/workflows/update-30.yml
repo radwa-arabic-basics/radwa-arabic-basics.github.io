@@ -8,10 +8,14 @@ permissions:
 jobs:
   update:
     runs-on: ubuntu-latest
+    outputs:
+      changed: ${{ steps.u.outputs.changed }}
     steps:
       - uses: actions/checkout@v4
       - name: Update date if 30 days passed
+        id: u
         run: |
+          echo "changed=false" >> "$GITHUB_OUTPUT"
           last=$(grep -o 'id="u30">[0-9-]*' index.html | grep -o '[0-9-]*$')
           today=$(date -u +%F)
           age=$(( ($(date -u -d "$today" +%s) - $(date -u -d "$last" +%s)) / 86400 ))
@@ -22,4 +26,13 @@ jobs:
             git add index.html
             git commit -m "Update date (every 30 days)"
             git push
+            echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
+  deploy:
+    needs: update
+    if: needs.update.outputs.changed == 'true'
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/pages.yml
